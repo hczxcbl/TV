@@ -1,0 +1,69 @@
+workflows:
+  ios-unsigned-ipa:
+    name: 生成未签名IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+      cancel_previous_builds: false
+
+    environment:
+      xcode: latest
+    scripts:
+      - name: 解压源码并编译未签名IPA
+        script: |
+          set -e
+          rm -rf build work
+          mkdir -p build work
+
+          ZIP=$(ls *.zip 2>/dev/null | head -1)
+          if [ -z "$ZIP" ]; then
+            echo "仓库根目录没找到 zip 源码包，请把 QuizLockIOS-src.zip 上传到仓库根目录"
+            exit 1
+          fi
+          echo "源码包：$ZIP"
+          ditto -x -k "$ZIP" work
+
+          PROJ=$(find work -maxdepth 3 -name "*.xcodeproj" | head -1)
+          if [ -z "$PROJ" ]; then
+            echo "源码包里没找到 .xcodeproj，检查 zip 是否完整"
+            exit 1
+          fi
+          NAME=$(basename "$PROJ" .xcodeproj)
+          echo "工程：$PROJ"
+          echo "App 名：$NAME"
+
+          SCHEME=$(xcodebuild -list -project "$PROJ" 2>/dev/null | awk '/Schemes:/{flag=1;next} flag && NF {print $1; exit}')
+          if [ -z "$SCHEME" ]; then SCHEME="$NAME"; fi
+          echo "Scheme：$SCHEME"
+
+          xcodebuild \
+            -project "$PROJ" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/app.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS=""
+
+          mkdir -p build/Payload
+          cp -R "build/app.xcarchive/Products/Applications/${NAME}.app" build/Payload/
+          cd build
+          zip -qr "${NAME}-unsigned.ipa" Payload
+          rm -rf Payload
+          cd ..
+          echo "=== 产物 ==="
+          ls -lh build/*.ipa
+    artifacts:
+      - build/*.ipa
+      - build/app.xcarchive

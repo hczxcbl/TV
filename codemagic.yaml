@@ -2,7 +2,7 @@ workflows:
   ios-unsigned-ipa:
     name: 生成未签名IPA
     instance_type: mac_mini_m2
-    max_build_duration: 60
+    max_build_duration: 30
     environment:
       xcode: latest
     scripts:
@@ -12,9 +12,11 @@ workflows:
           unzip -o QuizLockIOS-src.zip
           echo "=== 解压后目录 ==="
           ls -la
+          ls -la QuizLockIOS
       - name: 无证书归档并打成IPA
         script: |
           set -e
+          cd QuizLockIOS
           xcodebuild \
             -project QuizLockIOS.xcodeproj \
             -scheme QuizLockIOS \
@@ -36,5 +38,4 @@ workflows:
           echo "=== 产物 ==="
           ls -lh build/*.ipa
     artifacts:
-      - build/*.ipa
-      - build/app.xcarchive
+      - QuizLockIOS/build/*.ipa

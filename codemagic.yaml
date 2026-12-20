@@ -1,0 +1,40 @@
+workflows:
+  ios-unsigned-ipa:
+    name: 生成未签名IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+    scripts:
+      - name: 解压源码包
+        script: |
+          set -e
+          unzip -o QuizLockIOS-src.zip
+          echo "=== 解压后目录 ==="
+          ls -la
+      - name: 无证书归档并打成IPA
+        script: |
+          set -e
+          xcodebuild \
+            -project QuizLockIOS.xcodeproj \
+            -scheme QuizLockIOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/app.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS=""
+          mkdir -p build/Payload
+          cp -R build/app.xcarchive/Products/Applications/QuizLockIOS.app build/Payload/
+          cd build
+          zip -qr QuizLockIOS-unsigned.ipa Payload
+          rm -rf Payload
+          cd ..
+          echo "=== 产物 ==="
+          ls -lh build/*.ipa
+    artifacts:
+      - build/*.ipa
+      - build/app.xcarchive

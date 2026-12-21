@@ -85,3 +85,50 @@ workflows:
           ls -lh build/*.ipa
     artifacts:
       - NetSpeedFloat/build/*.ipa
+  game-unsigned-ipa:
+    name: 星际塔防未签名IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: 环境检查
+        script: |
+          set -e
+          echo "Xcode: $(xcodebuild -version | head -1)"
+          ls -la
+          ls -la StarGuard
+          xcodebuild -list -project StarGuard/StarGuard.xcodeproj
+      - name: 生成游戏资源
+        script: |
+          set -e
+          python3 scripts/make_game_assets.py
+          ls -lh StarGuard/StarGuard/Resources/
+          ls -lh StarGuard/StarGuard/Assets.xcassets/AppIcon.appiconset/
+      - name: 无证书归档并打成IPA
+        script: |
+          set -e
+          cd StarGuard
+          xcodebuild \
+            -project StarGuard.xcodeproj \
+            -scheme StarGuard \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/app.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+          mkdir -p build/Payload
+          cp -R build/app.xcarchive/Products/Applications/StarGuard.app build/Payload/
+          cd build
+          zip -qr StarGuard-unsigned.ipa Payload
+          rm -rf Payload
+          cd ..
+          echo "=== 产物 ==="
+          ls -lh build/*.ipa
+    artifacts:
+      - StarGuard/build/*.ipa

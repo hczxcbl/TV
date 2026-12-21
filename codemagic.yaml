@@ -39,3 +39,49 @@ workflows:
           ls -lh build/*.ipa
     artifacts:
       - QuizLockIOS/build/*.ipa
+  netspeed-unsigned-ipa:
+    name: 网速悬浮窗未签名IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: 环境检查
+        script: |
+          set -e
+          echo "Xcode: $(xcodebuild -version | head -1)"
+          ls -la
+          ls -la NetSpeedFloat
+          xcodebuild -list -project NetSpeedFloat/NetSpeedFloat.xcodeproj
+      - name: 生成应用图标
+        script: |
+          set -e
+          python3 scripts/make_icon.py
+          ls -lh NetSpeedFloat/NetSpeedFloat/Assets.xcassets/AppIcon.appiconset/
+      - name: 无证书归档并打成IPA
+        script: |
+          set -e
+          cd NetSpeedFloat
+          xcodebuild \
+            -project NetSpeedFloat.xcodeproj \
+            -scheme NetSpeedFloat \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/app.xcarchive \
+            archive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGN_ENTITLEMENTS="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+          mkdir -p build/Payload
+          cp -R build/app.xcarchive/Products/Applications/NetSpeedFloat.app build/Payload/
+          cd build
+          zip -qr NetSpeedFloat-unsigned.ipa Payload
+          rm -rf Payload
+          cd ..
+          echo "=== 产物 ==="
+          ls -lh build/*.ipa
+    artifacts:
+      - NetSpeedFloat/build/*.ipa
